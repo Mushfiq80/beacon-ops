@@ -5,7 +5,17 @@ import { AppShell } from "@/components/layout/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://beacon.latelightlabs.com"),
   title: "Beacon Ops — AI for Disaster Operations",
+  applicationName: "Beacon Ops",
+  authors: [{ name: "Late Light Labs" }],
+  openGraph: {
+    type: "website",
+    siteName: "Beacon Ops",
+    title: "Beacon Ops — AI for Disaster Operations",
+    description: "Live risk for all 64 districts of Bangladesh across 16 hazards. Prepare · Respond · Recover. By Late Light Labs.",
+  },
+  twitter: { card: "summary_large_image", title: "Beacon Ops — AI for Disaster Operations" },
   description:
     "Prepare · Respond · Recover. AI agents for cyclones, floods, heatwaves, landslides, cold waves and earthquakes.",
 };
