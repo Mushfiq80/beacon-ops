@@ -1,0 +1,19 @@
+# Only for `--profile caddy` (a VPS without nginx). Caddy gets the HTTPS certificate itself.
+{$DOMAIN} {
+	encode gzip
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		@noauth not header Authorization "Bearer {$MCP_TOKEN}"
+		respond @noauth "unauthorized" 401
+		reverse_proxy mcp:8101 {
+			flush_interval -1
+		}
+	}
+	@api path /v1 /v1/* /health
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
