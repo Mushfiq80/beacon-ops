@@ -10,7 +10,7 @@ from app.config import settings
 from app.core import db
 
 log = logging.getLogger("beacon.connectors")
-UA = "BeaconOps/1.0 (+https://beacon.excapscpsc.com; disaster operations research)"
+UA = "BeaconOps/1.0 (+https://beacon.latelightlabs.com; disaster operations research)"
 
 
 def get(url: str, params: dict | None = None, as_json: bool = True, timeout: float | None = None) -> Any:

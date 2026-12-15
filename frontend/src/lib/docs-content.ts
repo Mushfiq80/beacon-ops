@@ -141,5 +141,5 @@ export const STACK = [
 export const REPOS = {
   frontend: "https://github.com/Mushfiq80/beacon-ops-front",
   backend: "https://github.com/Mushfiq80/beacon-ops-back",
-  demo: "https://beacon.excapscpsc.com",
+  demo: "https://beacon.latelightlabs.com",
 };

@@ -2,7 +2,7 @@
 
 **AI for Disaster Operations.** Prepare · Respond · Recover. *AI proposes, humans decide.*
 
-Part of the Beacon Ops monorepo (see the root README for deployment) · Live: https://beacon.excapscpsc.com · Team: Late Light Labs
+Part of the Beacon Ops monorepo (see the root README for deployment) · Live: https://beacon.latelightlabs.com · Team: Late Light Labs
 
 ## What runs
 
@@ -68,7 +68,7 @@ See the root `README.md`: one `deploy/vps-setup.sh` runs the web app, API, worke
 
 ## MCP
 
-Add to Claude Desktop / Claude Code as a remote MCP server: `https://beacon.excapscpsc.com/mcp` with header `Authorization: Bearer <MCP_TOKEN>`.
+Add to Claude Desktop / Claude Code as a remote MCP server: `https://beacon.latelightlabs.com/mcp` with header `Authorization: Bearer <MCP_TOKEN>`.
 Tools: `events_list`, `event_get`, `sites_at_risk`, `sop_search`, `tasks_pending`, `approvals_request`, `intel_search`, `facts_extract`, `claims_list`, `damage_forecast`, `allocations_proposed`, `weather_outlook`, `aar_generate`, `district_risk`, `rivers_status`, `agents_status`.
 
 ## Develop and test

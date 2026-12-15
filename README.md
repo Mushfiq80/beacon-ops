@@ -2,7 +2,7 @@
 
 **Prepare · Respond · Recover.** *AI proposes, humans decide.* · Team: Late Light Labs · Pilot: Bangladesh (built to work in any country)
 
-Live: **https://beacon.excapscpsc.com** · API docs: `/v1/docs` · MCP: `/mcp`
+Live: **https://beacon.latelightlabs.com** · API docs: `/v1/docs` · MCP: `/mcp`
 
 | Folder | What |
 | --- | --- |
@@ -17,23 +17,25 @@ All 64 districts, 16 hazards: cyclone, storm surge, riverine flood, flash flood,
 
 Agents only read and propose. Approving a task, a damage figure, an allocation or a press release needs a named officer and is written to the audit log.
 
-## Deploy on the VPS (one domain, behind the existing nginx)
+## CI/CD: push to main and it goes live
 
-1. **DNS:** `A` record `beacon` → `162.35.99.142` on `excapscpsc.com`.
-2. **On the VPS:**
-   ```bash
-   git clone <this repo> beacon-ops && cd beacon-ops
-   sudo bash deploy/vps-setup.sh beacon.excapscpsc.com you@example.com   # 1st run: creates .env with random keys, then stops
-   nano .env                                                             # DATABASE_URL = Supabase "Session pooler" URI
-   sudo bash deploy/vps-setup.sh beacon.excapscpsc.com you@example.com   # 2nd run: builds, nginx site, HTTPS certificate
-   docker compose logs -f worker                                         # first scan of all 64 districts
-   ```
-   Containers listen on `127.0.0.1` only (web 3100, API 8100, MCP 8101; change in `.env` if taken). nginx serves `https://DOMAIN`: `/` → web, `/v1` and `/health` → API, `/mcp` → MCP (token-checked). Other sites on the VPS are untouched.
-3. **Update later:** `git pull && docker compose up -d --build`
+`.github/workflows/deploy.yml` runs on every push to `main`:
 
-No nginx on the server: `docker compose --profile caddy up -d --build`. Self-hosted Postgres instead of Supabase: set `DATABASE_URL=postgresql://postgres:<pw>@db:5432/beacon` and add `--profile localdb`.
+1. **test:** backend pytest (Postgres service, saved real API responses) and frontend lint
+2. **build:** Docker images built on GitHub and pushed to `ghcr.io/mushfiq80/beacon-ops-backend` and `beacon-ops-web`
+3. **deploy:** SSH to the VPS, `git reset` to the pushed commit, `docker compose pull` + `up -d`, health check
 
-Run every agent now: `curl -X POST -H "X-Admin-Key: $ADMIN_API_KEY" https://beacon.excapscpsc.com/v1/admin/pipeline`
+Nothing is compiled on the VPS (it has 1.9 GB RAM and other sites), it only pulls images.
+
+**One-time setup**
+
+- VPS: `git clone https://github.com/Mushfiq80/beacon-ops.git /opt/beacon-ops && cd /opt/beacon-ops && sudo bash deploy/vps-setup.sh beacon.latelightlabs.com you@example.com` (run, fill `DATABASE_URL` in `.env`, run again)
+- GitHub → Settings → Secrets and variables → Actions:
+  secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (a deploy key whose public half is in the VPS `~/.ssh/authorized_keys`);
+  variables `PUBLIC_URL=https://beacon.latelightlabs.com`, `DEPLOY_ENABLED=true`
+- DNS: `A` record `beacon` → `162.35.99.142` (Cloudflare: DNS only until the certificate is issued, then proxied with SSL mode Full (strict))
+
+The stack: `web` (127.0.0.1:3100), `api` (127.0.0.1:8100), `worker`, `mcp` (127.0.0.1:8101); nginx serves `/` → web, `/v1` `/health` → API, `/mcp` → MCP (token-checked). Other sites on the VPS are untouched.
 
 ## Develop
 

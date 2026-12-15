@@ -1,4 +1,6 @@
 # Beacon Ops: the whole platform on one VPS.
+# CI/CD: GitHub Actions builds the images (ghcr.io/mushfiq80/beacon-ops-*) on every push to main and the VPS
+# pulls them (.github/workflows/deploy.yml). `build:` is kept so the stack can also be built locally.
 #   web     Next.js app            127.0.0.1:${WEB_PORT}
 #   api     FastAPI /v1            127.0.0.1:${API_PORT}
 #   worker  13 agents on a schedule
@@ -9,6 +11,7 @@
 # Self-hosted Postgres instead of Supabase: add `--profile localdb`.
 services:
   api:
+    image: ghcr.io/mushfiq80/beacon-ops-backend:${IMAGE_TAG:-latest}
     build: ./backend
     restart: unless-stopped
     env_file: .env
@@ -17,14 +20,14 @@ services:
     ports: ["127.0.0.1:${API_PORT:-8100}:8000"]
 
   worker:
-    build: ./backend
+    image: ghcr.io/mushfiq80/beacon-ops-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     command: ["python", "-m", "app.scheduler"]
     depends_on: [api]
 
   mcp:
-    build: ./backend
+    image: ghcr.io/mushfiq80/beacon-ops-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     command: ["python", "-m", "mcp_server.server"]
@@ -32,10 +35,11 @@ services:
     depends_on: [api]
 
   web:
+    image: ghcr.io/mushfiq80/beacon-ops-web:${IMAGE_TAG:-latest}
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_URL: https://${DOMAIN}
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:-beacon.latelightlabs.com}
     restart: unless-stopped
     ports: ["127.0.0.1:${WEB_PORT:-3100}:3000"]
     depends_on: [api]

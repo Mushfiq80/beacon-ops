@@ -1,0 +1,109 @@
+# Push to main -> test -> build images on GitHub -> the VPS pulls them and restarts. Nothing is built on the VPS.
+# Repository secrets:  VPS_HOST (162.35.99.142), VPS_USER (root), VPS_SSH_KEY (private key), optional VPS_PORT
+# Repository variables: PUBLIC_URL (https://beacon.latelightlabs.com), DEPLOY_ENABLED=true (turns on the deploy job)
+name: Test, build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/mushfiq80/beacon-ops-backend
+  WEB_IMAGE: ghcr.io/mushfiq80/beacon-ops-web
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: beacon, POSTGRES_PASSWORD: beacon, POSTGRES_DB: beacon }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U beacon" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - name: Backend tests (real saved API responses, no network)
+        working-directory: backend
+        env: { DATABASE_URL: "postgresql://beacon:beacon@localhost:5432/beacon" }
+        run: |
+          pip install -r requirements.txt pytest
+          pytest -q
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Frontend lint
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx eslint src
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ env.BACKEND_IMAGE }}:latest,${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          build-args: NEXT_PUBLIC_API_URL=${{ vars.PUBLIC_URL || 'https://beacon.latelightlabs.com' }}
+          tags: ${{ env.WEB_IMAGE }}:latest,${{ env.WEB_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy:
+    needs: build
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: read }
+    steps:
+      - name: Pull and restart on the VPS
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          SHA: ${{ github.sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          envs: SHA,GHCR_USER,GHCR_TOKEN
+          command_timeout: 20m
+          script: |
+            set -e
+            cd /opt/beacon-ops
+            git fetch --depth 1 origin main && git reset --hard origin/main
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            export IMAGE_TAG="$SHA"
+            docker compose pull api worker mcp web
+            docker compose up -d --no-build --remove-orphans api worker mcp web
+            docker logout ghcr.io
+            docker image prune -f
+            API_PORT=$(grep -E '^API_PORT=' .env | cut -d= -f2 || true)
+            for i in $(seq 1 30); do
+              curl -fsS "http://127.0.0.1:${API_PORT:-8100}/health" && exit 0
+              sleep 3
+            done
+            echo "API did not become healthy"; docker compose logs --tail 80 api; exit 1

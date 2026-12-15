@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     reliefweb_appname: str = "beacon-ops"
 
     # API
-    cors_origins: str = "http://localhost:3000,https://beacon.excapscpsc.com"
+    cors_origins: str = "http://localhost:3000,https://beacon.latelightlabs.com"
     admin_api_key: str = ""  # required for /v1/admin/* (run agents, seed)
     scheduler_enabled: bool = True
     seed_demo_drill: bool = True
